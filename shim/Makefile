@@ -34,6 +34,9 @@ SMOKE_G_OBJS = $(SMOKE_G_ASM_SRCS:.S=.o)
 SMOKE_G_READER_ASM_SRCS = smoke_g_reader.S
 SMOKE_G_READER_OBJS = $(SMOKE_G_READER_ASM_SRCS:.S=.o)
 
+SMOKE_G_IMMEDIATE_ASM_SRCS = smoke_g_immediate.S
+SMOKE_G_IMMEDIATE_OBJS = $(SMOKE_G_IMMEDIATE_ASM_SRCS:.S=.o)
+
 # Output
 SMOKE_A_ELF = smoke_a.elf
 SMOKE_A_BIN = smoke_a.bin
@@ -63,7 +66,11 @@ SMOKE_G_READER_ELF = smoke_g_reader.elf
 SMOKE_G_READER_BIN = smoke_g_reader.bin
 SMOKE_G_READER_MAP = smoke_g_reader.map
 
-all: $(SMOKE_A_BIN) $(SMOKE_B_BIN) $(SMOKE_D_BIN) $(SMOKE_E_BIN) $(SMOKE_F_BIN) $(SMOKE_G_BIN) $(SMOKE_G_READER_BIN)
+SMOKE_G_IMMEDIATE_ELF = smoke_g_immediate.elf
+SMOKE_G_IMMEDIATE_BIN = smoke_g_immediate.bin
+SMOKE_G_IMMEDIATE_MAP = smoke_g_immediate.map
+
+all: $(SMOKE_A_BIN) $(SMOKE_B_BIN) $(SMOKE_D_BIN) $(SMOKE_E_BIN) $(SMOKE_F_BIN) $(SMOKE_G_BIN) $(SMOKE_G_READER_BIN) $(SMOKE_G_IMMEDIATE_BIN)
 
 # Smoke-A build (COUNT = 0x04000000)
 $(SMOKE_A_ELF): $(SMOKE_A_OBJS) shim.ld
@@ -121,21 +128,30 @@ $(SMOKE_G_READER_BIN): $(SMOKE_G_READER_ELF)
 	$(OBJCOPY) -O binary $< $@
 	$(OBJDUMP) -d $< > smoke_g_reader.dis
 
+# Smoke-G-Immediate build (write + immediately readback INFORM7, WDT reset)
+$(SMOKE_G_IMMEDIATE_ELF): $(SMOKE_G_IMMEDIATE_OBJS) shim.ld
+	$(LD) $(LDFLAGS) -o $@ $(SMOKE_G_IMMEDIATE_OBJS) -Map=$(SMOKE_G_IMMEDIATE_MAP)
+
+$(SMOKE_G_IMMEDIATE_BIN): $(SMOKE_G_IMMEDIATE_ELF)
+	$(OBJCOPY) -O binary $< $@
+	$(OBJDUMP) -d $< > smoke_g_immediate.dis
+
 %.o: %.S
 	$(CC) $(ASFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(SMOKE_A_OBJS) $(SMOKE_B_OBJS) $(SMOKE_D_OBJS) $(SMOKE_E_OBJS) $(SMOKE_F_OBJS) $(SMOKE_G_OBJS) $(SMOKE_G_READER_OBJS) \
+	rm -f $(SMOKE_A_OBJS) $(SMOKE_B_OBJS) $(SMOKE_D_OBJS) $(SMOKE_E_OBJS) $(SMOKE_F_OBJS) $(SMOKE_G_OBJS) $(SMOKE_G_READER_OBJS) $(SMOKE_G_IMMEDIATE_OBJS) \
 	      $(SMOKE_A_ELF) $(SMOKE_A_BIN) $(SMOKE_A_MAP) smoke_a.dis \
 	      $(SMOKE_B_ELF) $(SMOKE_B_BIN) $(SMOKE_B_MAP) smoke_b.dis \
 	      $(SMOKE_D_ELF) $(SMOKE_D_BIN) $(SMOKE_D_MAP) smoke_d.dis \
 	      $(SMOKE_E_ELF) $(SMOKE_E_BIN) $(SMOKE_E_MAP) smoke_e.dis \
 	      $(SMOKE_F_ELF) $(SMOKE_F_BIN) $(SMOKE_F_MAP) smoke_f.dis \
 	      $(SMOKE_G_ELF) $(SMOKE_G_BIN) $(SMOKE_G_MAP) smoke_g.dis \
-	      $(SMOKE_G_READER_ELF) $(SMOKE_G_READER_BIN) $(SMOKE_G_READER_MAP) smoke_g_reader.dis
+	      $(SMOKE_G_READER_ELF) $(SMOKE_G_READER_BIN) $(SMOKE_G_READER_MAP) smoke_g_reader.dis \
+	      $(SMOKE_G_IMMEDIATE_ELF) $(SMOKE_G_IMMEDIATE_BIN) $(SMOKE_G_IMMEDIATE_MAP) smoke_g_immediate.dis
 
 # Install to output directory
-install: $(SMOKE_A_BIN) $(SMOKE_B_BIN) $(SMOKE_D_BIN) $(SMOKE_E_BIN) $(SMOKE_F_BIN) $(SMOKE_G_BIN) $(SMOKE_G_READER_BIN)
+install: $(SMOKE_A_BIN) $(SMOKE_B_BIN) $(SMOKE_D_BIN) $(SMOKE_E_BIN) $(SMOKE_F_BIN) $(SMOKE_G_BIN) $(SMOKE_G_READER_BIN) $(SMOKE_G_IMMEDIATE_BIN)
 	mkdir -p ../out
 	cp $(SMOKE_A_BIN) ../out/
 	cp $(SMOKE_A_ELF) ../out/
@@ -158,5 +174,8 @@ install: $(SMOKE_A_BIN) $(SMOKE_B_BIN) $(SMOKE_D_BIN) $(SMOKE_E_BIN) $(SMOKE_F_B
 	cp $(SMOKE_G_READER_BIN) ../out/
 	cp $(SMOKE_G_READER_ELF) ../out/
 	cp $(SMOKE_G_READER_MAP) ../out/
+	cp $(SMOKE_G_IMMEDIATE_BIN) ../out/
+	cp $(SMOKE_G_IMMEDIATE_ELF) ../out/
+	cp $(SMOKE_G_IMMEDIATE_MAP) ../out/
 
 .PHONY: all clean install
