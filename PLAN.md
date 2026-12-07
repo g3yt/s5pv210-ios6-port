@@ -9,6 +9,10 @@
 - PIT Entry #6: KERNEL partition = 30 blocks × 256 sectors × 512 bytes = 3,932,160 bytes
 - Only KERNEL partition is flashed; RECOVERY stays stock; no MISC/BCB partition
 
+## GitHub repo
+
+- https://github.com/g3yt/s5pv210-ios6-port (remote: origin, branch: main)
+
 ## Source
 
 - IPSW: `iPhone2,1_6.1.6_10B500_Restore.ipsw` (iPhone 3GS, iOS 6.1.6)
