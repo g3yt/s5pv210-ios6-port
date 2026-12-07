@@ -33,6 +33,8 @@ Fill in during the test. Report back after the phone's behavior is observed.
 | Phone stays at Samsung logo, no reboot | SBL may not be executing our code (header rejection, wrong load address, MMU on) | Nothing specific | Try smoke_c (zImage header); verify heimdall detect works |
 | Phone shows upload mode / error screen | SBL recognized image but rejected it | Nothing about our code | Note exact error text; try smoke_c |
 | Phone black screen, no reboot, no logo | Code may be executing but no video output; or SBL not running our code | Nothing specific | Try smoke_c; check if backlight toggles |
+| smoke_g: standard reboot loop | Write to INFORM7 (0xE010F01C) didn't hang; WDT reset works | Nothing about whether breadcrumb survived | Flash smoke_g_reader next |
+| smoke_g_reader: slower reboot loop | Reader did NOT read back 0xDEADBEEF → INFORM7 doesn't survive WDT reset, SBL reinitializes PMU, or address is wrong | Nothing specific | Try different INFORM register (INFORM0-6), or different breadcrumb value |
 
 ## After observation
 

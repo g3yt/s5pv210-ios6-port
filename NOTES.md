@@ -68,7 +68,7 @@ Items marked "verified" are empirically supported (phone reboot-loops on smoke_a
 | VIDCON0 | FIMD0+0x0000 = 0xF8000000 | **Verified from source** | regs-fb.h:34 |
 | SYSCON base | 0xE0100000 | **Verified from source** | map.h:25 |
 | PMU INFORM block | 0xE010F000–0xE010F01C | **Assumed** | SYSCON + 0xF000; NOT found in regs-clock.h for s5pv210 |
-| PMU INFORM7 | 0xE010F01C | **Assumed** | Not found in any s5pv210 header |
+| PMU INFORM7 | 0xE010F01C | **Assumed** | Not found in any s5pv210 header. smoke_g wrote 0xDEADBEEF here; smoke_g_reader did NOT read it back (took long delay path). Either INFORM registers don't survive WDT reset, or SBL reinitializes them on boot, or address is wrong. |
 | DRAM base | 0x30000000 | **Verified from source** | map.h:149 `#define S5PV210_PA_SDRAM (0x30000000)` |
 | smoke_d reboots | Empirical | **Verified** — phone reboots on smoke_d (direct DRAM write to 0x30100000 + WDT reset) | Direct DRAM write works; SBL accepts bare image; WDT reset works. Means smoke_fb hang was caused by VIDW00ADD0B0 register read or its returned value, not by DRAM writes. |
 | smoke_fb hangs on logo | Empirical | **Verified** — phone hangs on Samsung logo, no reboot | smoke_fb reads VIDW00ADD0B0 at 0xF80000A0 then fills framebuffer. Hang occurs before WDT reset. Either the FIMD0 register read hangs the bus, or the returned address is invalid. FIMD0 may not be clocked/configured at SBL handoff. |

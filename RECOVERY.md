@@ -12,8 +12,10 @@ Purpose: return the phone to a known-good state after flashing test kernels to t
 | `smoke_d.bin` (direct DRAM write to 0x30100000) | 76 B | `b5a921255b1663ea9296efda330626d664c86155bfa263e41c98f56674d53e24` | `d3f0 21e3 3830 9fe5 ff58 a0e3 016b a0e3` |
 | `smoke_e.bin` (FIMD0 config + framebuffer fill) | 104 B | `dc7971536adb1d71937273d50bced84a672dfbb4df005558a5c272a9c9352e5b` | `d3f0 21e3 5030 9fe5 5040 9fe5 0040 83e5` |
 | `smoke_f.bin` (FIMD0 config + fill + long delay before WDT) | 116 B | `c03b8185ff981577b3a280c0f250514207dfcff240eec1259ada8a700999c5ab` | `d3f0 21e3 5c30 9fe5 5c40 9fe5 0040 83e5` |
+| `smoke_g.bin` (PMU INFORM7 breadcrumb write, 0xDEADBEEF) | 68 B | `caeeeeb842b31fd15d5fa1e4125fd5c5c89dc9c59b512d94a8ac953939813fd1` | `d3f0 21e3 2c30 9fe5 2c40 9fe5 0040 83e5` |
+| `smoke_g_reader.bin` (PMU INFORM7 breadcrumb reader) | 96 B | `88038cfaf143567bb8dab10f263638e54b415589b1903cfb31d07ae2ebc2b239` | `d3f0 21e3 4830 9fe5 0040 93e5 4450 9fe5` |
 
-Verify with: `shasum -a 256 work/out/smoke_a.bin work/out/smoke_b.bin work/out/smoke_d.bin work/out/smoke_e.bin work/out/smoke_f.bin`
+Verify with: `shasum -a 256 smoke_a.bin smoke_b.bin smoke_d.bin smoke_e.bin smoke_f.bin smoke_g.bin smoke_g_reader.bin`
 
 ## Stock firmware (backup source) — filename NOT verified by me
 
@@ -80,6 +82,8 @@ If Heimdall is unavailable, use Odin (Windows): place the `zImage` in the "AP"/"
 | `smoke_d.bin` (76 B, direct DRAM write to 0x30100000) | Samsung logo → black screen → reboot after delay (WDT warm reset). Confirms direct DRAM writes work at handoff. |
 | `smoke_e.bin` (104 B, FIMD0 config + framebuffer fill) | Samsung logo → black screen → reboot after delay (WDT warm reset). Confirms FIMD0 register writes work at handoff. Red screen not reported — framebuffer visibility uncertain. |
 | `smoke_f.bin` (116 B, FIMD0 config + fill + long delay before WDT) | Samsung logo → black screen → red screen (if framebuffer visible) → reboot after longer delay (WDT warm reset). The delay (COUNT=0x40000000, 16x smoke_a) gives time to observe red before reboot. Confirms FIMD0 config + framebuffer write + sustained display work at handoff. |
+| `smoke_g.bin` (68 B, PMU INFORM7 breadcrumb write) | Samsung logo → standard reboot loop. Confirms write to 0xE010F01C doesn't hang. Breadcrumb write itself works. |
+| `smoke_g_reader.bin` (96 B, PMU INFORM7 breadcrumb reader) | Samsung logo → slower reboot loop. Reader took long delay path — did NOT read back 0xDEADBEEF. Either INFORM7 doesn't survive WDT reset, SBL reinitializes PMU on boot, or address is wrong. |
 
 ## Recovery steps (if the phone won't boot) — assumed
 
