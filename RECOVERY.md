@@ -1,143 +1,106 @@
-# Recovery Procedure for GT-I9000 (S5PV210)
+# Recovery — Samsung Galaxy S GT-I9000 (S5PV210)
 
-## Stock Firmware for Kernel Backup & Recovery
+Purpose: return the phone to a known-good state after flashing test kernels to the KERNEL partition. RECOVERY partition is never touched; only KERNEL is flashed. No `--repartition` is ever used.
 
-**File**: `GT-I9000XXJVP_GT-I9000XXJVP_XSE.tar.md5` (or similar GT-I9000_XWJVP variant)
-**Source**: samfw.com → Samsung Galaxy S GT-I9000 → Firmware archive
-**Download**: https://samfw.com/archives/Samsung/Galaxy-S/GT-I9000
+## Smoke image checksums (compute before flashing, compare after)
 
-**⚠️ Download and verify this firmware BEFORE the first flash.** You need the stock `zImage` from the BOOT partition to restore the KERNEL partition if our custom zImage fails to boot.
+| Image | Size | SHA-256 | First 16 bytes |
+|-------|------|---------|----------------|
+| `smoke_a.bin` (COUNT=0x04000000) | 60 B | `8dc2f7a35b851492caa7b706acfb00c519b87dde1b6bf763879093140b4d0860` | `d3f0 21e3 0113 a0e3 0110 51e2 fdff ff1a` |
+| `smoke_b.bin` (COUNT=0x10000000, 4x) | 60 B | `cfef2872ba4b4d4d69216b4753d0fe3d654387676636727927cffd75c7d0046d` | `d3f0 21e3 0112 a0e3 0110 51e2 fdff ff1a` |
+| `smoke_c.bin` (zImage-style header, COUNT=0x04000000) | 516 B | `7bc561761773a7db7f4b81f2f4690f7863a29682363e43afcae1470cf34ecd05` | `0e00 00ea 0000 0000 0000 0000 0000 0000` |
+| `smoke_d.bin` (direct DRAM write to 0x30100000) | 76 B | `b5a921255b1663ea9296efda330626d664c86155bfa263e41c98f56674d53e24` | `d3f0 21e3 3830 9fe5 ff58 a0e3 016b a0e3` |
+| `smoke_e.bin` (FIMD0 config + framebuffer fill) | 104 B | `dc7971536adb1d71937273d50bced84a672dfbb4df005558a5c272a9c9352e5b` | `d3f0 21e3 5030 9fe5 5040 9fe5 0040 83e5` |
+| `smoke_f.bin` (FIMD0 config + fill + long delay before WDT) | 116 B | `c03b8185ff981577b3a280c0f250514207dfcff240eec1259ada8a700999c5ab` | `d3f0 21e3 5c30 9fe5 5c40 9fe5 0040 83e5` |
 
-### Firmware Contents (4-file Odin package)
+Verify with: `shasum -a 256 work/out/smoke_a.bin work/out/smoke_b.bin work/out/smoke_d.bin work/out/smoke_e.bin work/out/smoke_f.bin`
 
-| Component | Flash Filename | Partition (PIT Entry) | Source |
-|-----------|----------------|----------------------|--------|
-| **BOOT** | `zImage` | KERNEL (Entry #6) | Stock Linux kernel zImage |
-| **RECOVERY** | `zImage` | RECOVERY (Entry #7) | Stock Linux recovery zImage |
-| **SYSTEM** | `factoryfs.rfs` | FACTORYFS (Entry #8) | Root filesystem |
-| **MODEM** | `modem.bin` | MODEM (Entry #11) | Baseband firmware |
-| **EFS** | `efs.rfs` | EFS (Entry #2) | Calibration data — NEVER FLASH |
-| **PARAM** | `param.lfs` | PARAM (Entry #5) | Boot params — NEVER FLASH |
-| **SBL1** | `sbl.bin` | SBL (Entry #3) | Secondary bootloader — NEVER FLASH |
-| **SBL2** | `sbl.bin` | SBL2 (Entry #4) | Secondary bootloader — NEVER FLASH |
-| **PIT** | (embedded) | PIT (Entry #1) | Partition table — NEVER FLASH |
+## Stock firmware (backup source) — filename NOT verified by me
 
-**Kernel backup** = the `zImage` from the BOOT partition (extracted from `.tar.md5`).
+- I cannot verify a filename — I have not accessed samfw.com and no firmware file is in this workspace.
+- **Your steps:**
+  1. Find your phone's current build: Settings > About phone > Baseband version / Build number. Or read it from the Download Mode screen (yellow text at top).
+  2. Search for that exact build on samfw.com (your choice of source — not verified by me).
+  3. Download the `.tar.md5` for that build.
+  4. Verify its MD5 checksum matches the published value on samfw.com.
+  5. Extract `zImage` from the archive: `tar -xf firmware.tar.md5` → find `zImage` → copy to `firmware_stock/zImage`.
+- Source is your choice, not verified by me.
 
-**Note**: The exact filename and version vary by region (XWJVP, XXJVP, etc.). Any GT-I9000 stock firmware with a BOOT partition zImage will work for KERNEL partition restore.
+## Download Mode (Odin/Heimdall) — assumed
 
----
+Hold **Volume Down + Home + Power** while the phone is off until the yellow warning triangle appears, then press Volume Up to enter Download Mode. The phone shows a yellow "Downloading..." screen with a PC cable graphic.
 
-## Verification Steps (Do BEFORE First Flash)
+## Heimdall commands
 
-### 1. Download Firmware
-
-```bash
-# Download from samfw.com
-# File: GT-I9000_XXJVP_GT-I9000XXJVP_XSE.tar.md5 (or similar)
-# Verify the .md5 checksum matches what samfw.com reports
-```
-
-**Checksum verification**: The `.tar.md5` file's name contains an MD5 hash. Verify it matches:
-```bash
-md5sum GT-I9000_*.tar.md5
-# Compare with the hash on samfw.com download page
-```
-
-### 2. Extract Stock Kernel zImage
+Flash a test kernel to KERNEL only (no repartition):
 
 ```bash
-mkdir -p firmware_stock
-tar -xf GT-I9000_*.tar.md5 -C firmware_stock
-
-# List contents - should contain zImage (BOOT), zImage (RECOVERY),
-# factoryfs.rfs, modem.bin, efs.rfs, param.lfs, sbl.bin
-ls -la firmware_stock/
-
-# The BOOT partition zImage is our kernel backup
-cp firmware_stock/zImage backup/zImage_stock_boot
-sha256sum backup/zImage_stock_boot
-# Record SHA256: ________________________________________
-
-# Verify it's a valid ARM zImage
-file backup/zImage_stock_boot
-# Expected: "Linux kernel ARM boot executable zImage (little-endian)"
+heimdall flash --KERNEL work/out/smoke_a.bin
 ```
 
-### 3. Backup Critical Partitions (BEFORE FIRST CUSTOM FLASH)
+Flash the longer-delay smoke kernel:
 
 ```bash
-# Put device in Download Mode: Vol Down + Home + Power (hold until blue screen)
-
-# Save PIT
-heimdall download-pit --output backup/i9000.pit
-
-# Backup critical partitions (cannot be recovered from stock firmware alone)
-# NOTE: Heimdall cannot dump partitions on this device. The stock firmware
-# .tar.md5 IS the backup source for BOOT/RECOVERY/SYSTEM/MODEM.
-# EFS, PARAM, SBL1, SBL2, PIT cannot be backed up with Heimdall dump.
+heimdall flash --KERNEL work/out/smoke_b.bin
 ```
 
-**Heimdall limitation**: `heimdall dump` does not work on GT-I9000 (confirmed during testing). The only backup source for partitions is the stock firmware `.tar.md5` file.
+Flash the zImage-header fallback:
 
----
+```bash
+heimdall flash --KERNEL work/out/smoke_c.bin
+```
 
-## Recovery Flash Procedure
+Restore the stock kernel (recovery):
 
-### If Bad Boot (device won't boot, stuck at logo, etc.)
+```bash
+heimdall flash --KERNEL firmware_stock/zImage
+```
 
-1. **Enter Download Mode**: Vol Down + Home + Power (hold until blue screen)
+Extract `zImage` from the stock `.tar.md5` with `tar -xf` before flashing.
 
-2. **Flash Stock KERNEL Only** (restores stock Linux kernel):
-   ```bash
-   # Heimdall (Linux/macOS)
-   heimdall flash --KERNEL backup/zImage_stock_boot
+**Do NOT use `--repartition`.** The PIT is preserved; only the KERNEL partition (PIT Entry #6, 30 blocks × 256 sectors × 512 bytes = 3,932,160 bytes) is overwritten.
 
-   # Odin (Windows)
-   # AP/PDA = backup/zImage_stock_boot (or firmware_stock/zImage)
-   # Check: "Auto Reboot", "F. Reset Time"
-   # Click Start
-   ```
+## Heimdall limitations — assumed
 
-3. **If KERNEL flash fails or device still broken**, flash full 4-file stock firmware:
-   ```bash
-   # Odin:
-   #   BOOT = firmware_stock/zImage
-   #   RECOVERY = firmware_stock/zImage (RECOVERY partition)
-   #   SYSTEM = firmware_stock/factoryfs.rfs
-   #   MODEM = firmware_stock/modem.bin
-   #   (Leave EFS, PARAM, SBL1, SBL2, PIT unchecked)
-   
-   # Heimdall:
-   heimdall flash \
-     --KERNEL firmware_stock/zImage \
-     --RECOVERY firmware_stock/zImage \
-     --SYSTEM firmware_stock/factoryfs.rfs \
-     --MODEM firmware_stock/modem.bin
-   ```
+- `heimdall download-pit` (dump PIT) does not work reliably on this device.
+- `heimdall print-pit` may also fail.
+- If Heimdall fails to detect the phone, try Odin (Windows) as an alternative flasher.
 
----
+## Odin alternative — assumed
 
-## What We Flash vs. What Stays Stock
+If Heimdall is unavailable, use Odin (Windows): place the `zImage` in the "AP"/"PDA" slot, ensure "Auto Reboot" and "F. Reset Time" are as desired, click Start. Only flash to KERNEL/AP — do not select other partitions.
 
-| Partition | Our Custom Flash | Stock Recovery |
-|-----------|------------------|----------------|
-| **KERNEL** | Our zImage (shim + XNU FIT) | Stock Linux zImage |
-| **RECOVERY** | **NEVER FLASH** — stays stock | Stock Linux recovery zImage |
-| SYSTEM | Later (rootfs) | factoryfs.rfs |
-| MODEM | Never | modem.bin |
-| EFS | **NEVER** | efs.rfs (backup critical!) |
-| PARAM | **NEVER** | param.lfs (backup critical!) |
-| SBL1/SBL2 | **NEVER** | sbl.bin (backup critical!) |
-| PIT | **NEVER** | (backup critical!) |
+## Expected phone behavior per image — assumed
 
-**No MISC partition exists** — no BCB mechanism. Recovery mode selected via hardware keys (Vol Up + Home + Power) or PMU INFORM cookies.
+| Image | Expected behavior |
+|-------|-------------------|
+| `smoke_a.bin` (60 B, COUNT=0x04000000) | Samsung logo → black screen → reboot after delay (WDT warm reset). Repeats in a boot loop. Confirms code executes at the KERNEL load address and WDT reset works. Delay not measured in seconds. |
+| `smoke_b.bin` (60 B, COUNT=0x10000000, 4x iterations) | Same as smoke_a but with ~4x longer delay before WDT reset. If reboot interval matches ~4x, the reset is from our WDT sequence, not a leftover bootloader watchdog. |
+| `smoke_c.bin` (516 B, zImage-style header, COUNT=0x04000000) | Same as smoke_a but with a zImage-style header (magic 0x016F2818 at offset 0x24, padded to ~512 bytes). Use if the SBL rejects bare smoke_a/smoke_b. Header format is assumed, not verified from any source. |
+| `smoke_d.bin` (76 B, direct DRAM write to 0x30100000) | Samsung logo → black screen → reboot after delay (WDT warm reset). Confirms direct DRAM writes work at handoff. |
+| `smoke_e.bin` (104 B, FIMD0 config + framebuffer fill) | Samsung logo → black screen → reboot after delay (WDT warm reset). Confirms FIMD0 register writes work at handoff. Red screen not reported — framebuffer visibility uncertain. |
+| `smoke_f.bin` (116 B, FIMD0 config + fill + long delay before WDT) | Samsung logo → black screen → red screen (if framebuffer visible) → reboot after longer delay (WDT warm reset). The delay (COUNT=0x40000000, 16x smoke_a) gives time to observe red before reboot. Confirms FIMD0 config + framebuffer write + sustained display work at handoff. |
 
----
+## Recovery steps (if the phone won't boot) — assumed
 
-## Emergency Contacts
+1. Power off the phone.
+2. Boot into Download Mode: Volume Down + Home + Power, then Volume Up.
+3. Connect to PC via USB.
+4. Verify detection: `heimdall detect` (or Odin shows a COM port).
+5. Flash the stock kernel: `heimdall flash --KERNEL firmware_stock/zImage`.
+6. The phone should reboot to the stock Samsung boot animation.
 
-- **Download Mode**: Always works (Vol Down + Home + Power)
-- **Recovery Mode**: Vol Up + Home + Power (stock recovery)
-- **Stock firmware source**: samfw.com (free, no login)
-- **XDA thread**: "GT-I9000 Original Firmware" for alternatives
+## Before the first flash
+
+1. Find your phone's build number (Settings > About phone, or Download Mode screen).
+2. Search for that exact build on samfw.com (your choice of source — not verified by me).
+3. Download the `.tar.md5`, verify its MD5 checksum.
+4. Extract `zImage` to `firmware_stock/zImage`.
+5. Test `heimdall detect` with the phone in Download Mode.
+6. Only then flash `smoke_a.bin` to KERNEL.
+
+## Observation sheet
+
+See `OBSERVE.md` — fill it in during the test and report back.
+
+No flash command has been issued yet. This document must exist (it does) before any flashing occurs.
